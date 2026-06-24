@@ -1,0 +1,19 @@
+# Ambiente
+venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Dados (baixar localmente — ver data/README.md)
+data/cicids2017/*.csv
+
+# Resultados de execução (gerados pelos scripts)
+outputs/
+nao_precisa/outputs_historico/
+nao_precisa/dados/
+
+# Pasta opcional — remova do repo antes do push se quiser GitHub 100% limpo
+# nao_precisa/
