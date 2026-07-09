@@ -6,9 +6,11 @@ Arquitetura final proposta: LAUDS sem BatchNorm.
 O LAUDS com BN permanece como modelo preliminar / ablação.
 
 Env vars úteis:
-  OUTPUT_FASE1, MODEL_CICIDS, MODEL_NO_BN, MODEL_VANILLA, RESULTS_FASE1
+  OUTPUT_DIR / OUTPUT_FASE1, MODEL_CICIDS, MODEL_NO_BN, MODEL_VANILLA, RESULTS_FASE1
   EPOCHS, USE_SAMPLING, LATENT_DIM, RUN_MODE
   RUN_MULTISEED=1  → executa loop multi-seed (caro; padrão do artigo)
+
+Cada execução grava em resultados/YYYY-MM-DD_HH-MM-SS/ (via run_session).
 """
 from __future__ import annotations
 
@@ -41,13 +43,12 @@ from config import (  # noqa: E402
     BIMODAL_GAP_THRESHOLD,
     CONTAMINATION,
     EPOCHS,
-    LATENCY_RUNS,
     LATENT_DIM,
     MODEL_CICIDS,
     MODEL_NO_BN,
     MODEL_VANILLA,
     OCSVM_SAMPLE,
-    OUTPUT_FASE1,
+    OUTPUT_DIR,
     PERCENTILE,
     RESULTS_FASE1,
     RESULTS_MULTISEED,
@@ -58,6 +59,7 @@ from config import (  # noqa: E402
     USE_SAMPLING,
     VANILLA_LATENT_DIM,
 )
+from run_session import activate_session, create_run_session  # noqa: E402
 from evaluation import (  # noqa: E402
     evaluate_model,
     evaluate_thresholds,
@@ -241,7 +243,15 @@ def _run_multiseed(x_train, x_test, y_test, output_dir: str, results_multiseed_p
 
 
 def main() -> int:
-    output_dir = _path("OUTPUT_FASE1", OUTPUT_FASE1)
+    # Se já houver sessão ativa (wrappers), usa; senão cria pasta datada nova
+    if "RUN_DIR" not in os.environ:
+        session = create_run_session(
+            os.environ.get("RUN_MODE", "manual"),
+            extra={"origem": "run_fase1.py"},
+        )
+        activate_session(session)
+
+    output_dir = _path("OUTPUT_DIR", _path("OUTPUT_FASE1", OUTPUT_DIR))
     if not output_dir.endswith(("/", "\\")):
         output_dir += "/"
     model_bn_path = _path("MODEL_CICIDS", MODEL_CICIDS)

@@ -10,7 +10,9 @@ __pycache__/
 # Dados (baixar localmente — ver data/README.md)
 data/cicids2017/*.csv
 
-# Resultados de execução (gerados pelos scripts)
+# Resultados de execução (gerados pelo notebook/CLI)
+resultados/*
+!resultados/README.md
 outputs/
 nao_precisa/outputs_historico/
 nao_precisa/dados/

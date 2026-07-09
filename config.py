@@ -46,16 +46,21 @@ LATENCY_RUNS = 1000
 DATA_CICIDS = "./data/cicids2017/"
 CICIDS_DIR = DATA_CICIDS
 
-# Saídas (scripts usam pasta datada via run_session.py; notebook usa OUTPUT_FASE1 fixo)
-OUTPUT_TESTE_RAPIDO = "./outputs/teste_rapido/"
-OUTPUT_TESTE_COMPLETO = "./outputs/teste_completo/"
-OUTPUT_FASE1 = "./outputs/fase1/"
+# Resultados: cada execução cria resultados/YYYY-MM-DD_HH-MM-SS/
+# (via run_session.create_run_session). OUTPUT_DIR abaixo é só fallback.
+RESULTADOS_ROOT = "./resultados/"
+OUTPUT_DIR = RESULTADOS_ROOT  # alias usado pelo pipeline
+# Compat: nomes antigos ainda referenciados em docs/código legado
+OUTPUT_FASE1 = OUTPUT_DIR
 
-# Modelos
+# Modelos (pesos canônicos — última execução oficial sobrescreve)
 MODEL_CICIDS = "./models/autoencoder_cicids.keras"  # LAUDS preliminar (com BN)
 MODEL_NO_BN = "./models/lauds_no_bn.keras"  # Arquitetura final proposta
 MODEL_VANILLA = "./models/autoencoder_vanilla.keras"
 
-# Resultados
-RESULTS_FASE1 = "./outputs/fase1/results_fase1.json"
-RESULTS_MULTISEED = "./outputs/fase1/results_multiseed.json"
+# Nomes dos arquivos de métricas (sempre relativos à pasta da execução)
+RESULTS_JSON_NAME = "results_fase1.json"
+RESULTS_MULTISEED_NAME = "results_multiseed.json"
+# Fallbacks absolutos (sobrescritos por env em cada run)
+RESULTS_FASE1 = "./resultados/results_fase1.json"
+RESULTS_MULTISEED = "./resultados/results_multiseed.json"

@@ -3,7 +3,8 @@
 Comandos para configurar, validar e rodar o projeto.
 
 **Fonte de verdade:** `notebooks/fase1_cicids2017.ipynb`  
-**Arquitetura final:** LAUDS **sem** BatchNorm (`models/lauds_no_bn.keras`)
+**Arquitetura final:** LAUDS **sem** BatchNorm (`models/lauds_no_bn.keras`)  
+**Resultados:** cada execução cria `resultados/YYYY-MM-DD_HH-MM-SS/`
 
 ---
 
@@ -63,15 +64,13 @@ jupyter notebook notebooks\fase1_cicids2017.ipynb
 
 Kernel → **Restart & Run All**.
 
-Saída fixa: `outputs\fase1\` + `models\`.
+Saída: `resultados\YYYY-MM-DD_HH-MM-SS\` + `models\`.
 
 ### Teste rápido CLI (~1 min)
 
 ```powershell
 python scripts\run_teste_rapido.py
 ```
-
-Saída: `outputs\teste_rapido\YYYY-MM-DD_HH-MM-SS\fase1\`
 
 | Parâmetro | Valor |
 |---|---|
@@ -84,8 +83,6 @@ Saída: `outputs\teste_rapido\YYYY-MM-DD_HH-MM-SS\fase1\`
 ```powershell
 python scripts\run_teste_completo.py
 ```
-
-Saída: `outputs\teste_completo\YYYY-MM-DD_HH-MM-SS\fase1\`
 
 | Parâmetro | Valor |
 |---|---|
@@ -103,15 +100,27 @@ $env:RUN_MULTISEED="1"; python scripts\run_teste_completo.py
 
 ## 5. Arquivos gerados
 
+Cada execução cria **uma pasta nova** (não sobrescreve a anterior):
+
+```
+resultados/
+└── YYYY-MM-DD_HH-MM-SS/
+    ├── run_info.json
+    ├── results_fase1.json
+    ├── results_multiseed.json
+    ├── table2_full_comparison.csv
+    ├── *_final.pdf
+    └── ...
+```
+
 | Arquivo | Uso |
 |---|---|
-| `lauds_no_bn.keras` | Modelo **final** (sem BN) |
+| `lauds_no_bn.keras` (em `models/`) | Modelo **final** (sem BN) |
 | `autoencoder_cicids.keras` | Preliminar (com BN) |
 | `autoencoder_vanilla.keras` | Baseline DL |
 | `results_fase1.json` | Métricas + seções `fase2_*` |
 | `results_multiseed.json` | 10 seeds (notebook / `RUN_MULTISEED=1`) |
 | `*_final.pdf` | Figuras da arquitetura final |
-| `table2_full_comparison.csv` | Comparação completa de modelos |
 | `bimodal_f1_ablation.pdf` | Diagnóstico de bimodalidade |
 
 ---
@@ -126,6 +135,7 @@ $env:RUN_MULTISEED="1"; python scripts\run_teste_completo.py
 | `PERCENTILE` | 95 | Percentil do threshold |
 | `BATCH_SIZE` | 256 | Tamanho do batch |
 | `SEEDS` | 10 valores | Multi-seed do artigo |
+| `RESULTADOS_ROOT` | `./resultados/` | Raiz das pastas datadas |
 | `MODEL_NO_BN` | `./models/lauds_no_bn.keras` | Arquitetura final |
 | `RAPID_EPOCHS` | 5 | Épocas do teste rápido |
 

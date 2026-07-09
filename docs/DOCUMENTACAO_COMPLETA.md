@@ -294,7 +294,7 @@ smart-cities-network-anomaly-detection/
 │   └── RESULTADOS_FASE1_ARTIGO.md
 ├── requirements.txt
 ├── config.py                 # Hiperparâmetros, SEEDS, paths dos 3 modelos
-├── run_session.py            # Pastas datadas de saída (CLI)
+├── run_session.py            # Cria resultados/YYYY-MM-DD_HH-MM-SS/
 ├── autoencoder_utils.py      # build_autoencoder, build_lauds_no_bn, build_vanilla
 ├── cicids_preprocessing.py   # load_cicids(), clean_cicids()
 ├── evaluation.py             # MSE, threshold, IF, OCSVM justo/amostrado, latência
@@ -307,6 +307,7 @@ smart-cities-network-anomaly-detection/
 ├── notebooks/
 │   └── fase1_cicids2017.ipynb  # ★ Fonte de verdade experimental
 ├── models/                   # .keras versionados (pesos treinados)
+├── resultados/               # Uma subpasta datada por execução
 └── data/cicids2017/          # CSVs (não versionados)
 ```
 
@@ -387,7 +388,7 @@ Testado latent 8 vs 16. **16** teve melhor AUC nos testes rápidos → adotado e
 
 **Problema:** LAUDS com BN apresentou convergência **bimodal** entre seeds (F1 ~0,50 ou ~0,83).  
 **Solução:** mesma topologia **sem** BN (`build_lauds_no_bn`) → arquitetura final do artigo.  
-**Evidência:** `outputs/fase1/bimodal_f1_ablation.pdf` e `results_multiseed.json`.
+**Evidência:** `resultados/<timestamp>/bimodal_f1_ablation.pdf` e `results_multiseed.json`.
 
 ### 9.5 Imputação com mediana do treino
 
@@ -453,35 +454,35 @@ F1 baixo no teste rápido é **esperado**: poucas épocas e amostragem impedem c
 
 ## 11. Artefatos gerados
 
-Cada execução cria uma pasta datada. Dentro de `fase1/`:
+Cada execução cria **uma pasta nova** em `resultados/YYYY-MM-DD_HH-MM-SS/` (não sobrescreve runs anteriores). Modelos canônicos ficam em `models/`.
 
 | Arquivo | Descrição |
 |---|---|
 | `run_info.json` | Metadados: modo, timestamp, épocas, amostragem |
-| `autoencoder_cicids.keras` | Modelo treinado (Keras) |
-| `loss_curve.pdf` | Curva train/val loss |
-| `mse_histogram.pdf` | Distribuição MSE: normal vs ataque |
-| `roc_curve.pdf` | ROC: Autoencoder vs IF vs OCSVM |
-| `confusion_matrix.pdf` | Matriz de confusão |
-| `results_fase1.json` | Todas as métricas numéricas + threshold analysis |
+| `results_fase1.json` | Todas as métricas numéricas + seções `fase2_*` |
+| `results_multiseed.json` | Multi-seed (se ativado) |
+| `*_final.pdf` | Figuras da arquitetura final (sem BN) |
+| `bimodal_f1_ablation.pdf` | Diagnóstico de bimodalidade |
+| `table2_full_comparison.csv` | Comparação completa de modelos |
 
 ### Estrutura de pastas de saída
 
 ```
-outputs/
-├── teste_rapido/
-│   └── 2026-06-23_13-42-49/
-│       ├── run_info.json
-│       └── fase1/
-│           └── ...
-└── teste_completo/
-    └── 2026-06-23_13-46-08/
-        ├── run_info.json
-        └── fase1/
-            └── ...
+resultados/
+├── README.md
+└── YYYY-MM-DD_HH-MM-SS/
+    ├── run_info.json
+    ├── results_fase1.json
+    ├── *.pdf
+    └── *.csv
+
+models/
+├── lauds_no_bn.keras              ← arquitetura final
+├── autoencoder_cicids.keras       ← preliminar (com BN)
+└── autoencoder_vanilla.keras
 ```
 
-Runs anteriores com sigmoid ou early stop prematuro **não devem** ser usados para entrega.
+A pasta legada `outputs/` (teste_rapido / teste_completo / fase1) **não é mais usada** pelo pipeline.
 
 ---
 
@@ -509,7 +510,8 @@ Pode ser removida antes do push para um repositório mínimo.
 
 - `venv/`, `__pycache__/`
 - `data/cicids2017/*.csv`
-- `outputs/`
+- `resultados/*` (mantém `resultados/README.md`)
+- `outputs/` (legado)
 - `nao_precisa/outputs_historico/`, `nao_precisa/dados/`
 
 ---
@@ -519,7 +521,7 @@ Pode ser removida antes do push para um repositório mínimo.
 ### 13.1 Setup (uma vez)
 
 ```powershell
-cd c:\Users\adria\WORKSPACE\autoincoder_smartcities
+cd c:\Users\adria\WORKSPACE\smart-cities-network-anomaly-detection
 py -3.12 -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt

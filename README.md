@@ -142,7 +142,7 @@ Referência do notebook (dataset completo, multi-seed, arquitetura final):
 | Isolation Forest | ~0,161 ± 0,080 | — |
 | LAUDS com BN (preliminar) | instável / bimodal | — |
 
-Números detalhados: [`docs/RESULTADOS_FASE1_ARTIGO.md`](docs/RESULTADOS_FASE1_ARTIGO.md) e `outputs/fase1/results_*.json`.
+Números detalhados: [`docs/RESULTADOS_FASE1_ARTIGO.md`](docs/RESULTADOS_FASE1_ARTIGO.md) e `resultados/<timestamp>/results_*.json`.
 
 > O teste rápido (`run_teste_rapido.py`) valida o pipeline, mas **não** produz métricas finais.
 
@@ -155,7 +155,7 @@ Números detalhados: [`docs/RESULTADOS_FASE1_ARTIGO.md`](docs/RESULTADOS_FASE1_A
 ├── README.md
 ├── requirements.txt
 ├── config.py                      # Hiperparâmetros, SEEDS, paths dos 3 modelos
-├── run_session.py                 # Pastas datadas (CLI)
+├── run_session.py                 # Cria resultados/YYYY-MM-DD_HH-MM-SS/
 ├── autoencoder_utils.py           # LAUDS+BN, LAUDS-sem-BN, vanilla
 ├── cicids_preprocessing.py
 ├── evaluation.py                  # MSE, threshold, IF, OCSVM justo/amostrado, latência
@@ -167,6 +167,9 @@ Números detalhados: [`docs/RESULTADOS_FASE1_ARTIGO.md`](docs/RESULTADOS_FASE1_A
 │   └── run_teste_completo.py
 ├── notebooks/
 │   └── fase1_cicids2017.ipynb     # ★ Fonte de verdade
+├── models/                        # Pesos canônicos (.keras)
+├── resultados/                    # Uma subpasta datada por execução
+│   └── YYYY-MM-DD_HH-MM-SS/
 ├── docs/
 │   ├── DOCUMENTACAO_COMPLETA.md
 │   ├── GUIA_EXECUCAO.md
@@ -210,7 +213,7 @@ Coloque os CSVs em `data/cicids2017/` (mínimo: **Monday** e **Friday**). Ver [`
 jupyter notebook notebooks\fase1_cicids2017.ipynb
 ```
 
-**Kernel → Restart & Run All.** Gera modelos, figuras `*_final.pdf`, multi-seed e JSONs em `outputs/fase1/`.
+**Kernel → Restart & Run All.** Cria uma pasta nova em `resultados/YYYY-MM-DD_HH-MM-SS/` e atualiza `models/`.
 
 ### CLI — teste rápido (~1 min)
 
@@ -224,7 +227,7 @@ python scripts\run_teste_rapido.py
 python scripts\run_teste_completo.py
 ```
 
-Saída datada em `outputs/teste_completo/YYYY-MM-DD_HH-MM-SS/fase1/`.
+Cada run cria `resultados/YYYY-MM-DD_HH-MM-SS/` (não sobrescreve runs anteriores).
 
 Multi-seed no CLI (opcional, caro):
 
@@ -236,16 +239,24 @@ $env:RUN_MULTISEED="1"; python scripts\run_teste_completo.py
 
 ## Artefatos gerados
 
+**Por execução** em `resultados/<timestamp>/`:
+
+| Arquivo | Descrição |
+|---|---|
+| `run_info.json` | Metadados da execução |
+| `results_fase1.json` | Métricas consolidadas + `fase2_*` |
+| `results_multiseed.json` | 10 seeds × 5 modelos (se ativado) |
+| `table2_full_comparison.csv` | Comparação completa |
+| `*_final.pdf` | Figuras da arquitetura final |
+| `bimodal_f1_ablation.pdf` | Diagnóstico de bimodalidade |
+
+**Modelos canônicos** em `models/` (última execução oficial):
+
 | Arquivo | Descrição |
 |---|---|
 | `lauds_no_bn.keras` | **Modelo final** (sem BN) |
 | `autoencoder_cicids.keras` | Preliminar (com BN) |
 | `autoencoder_vanilla.keras` | Baseline DL |
-| `results_fase1.json` | Métricas consolidadas + `fase2_*` |
-| `results_multiseed.json` | 10 seeds × 5 modelos |
-| `table2_full_comparison.csv` | Comparação completa |
-| `*_final.pdf` | Figuras da arquitetura final |
-| `bimodal_f1_ablation.pdf` | Diagnóstico de bimodalidade |
 
 ---
 

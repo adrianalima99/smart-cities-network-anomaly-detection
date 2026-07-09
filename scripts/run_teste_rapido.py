@@ -1,6 +1,6 @@
-"""Teste rápido (~10 min) — Fase 1 com amostragem.
+"""Teste rápido (~1–10 min) — Fase 1 com amostragem.
 
-Cria: outputs/teste_rapido/YYYY-MM-DD_HH-MM-SS/fase1/
+Cria: resultados/YYYY-MM-DD_HH-MM-SS/
 """
 from __future__ import annotations
 
@@ -22,8 +22,7 @@ def main() -> int:
     session = create_run_session(
         "rapido",
         extra={
-            "descricao": "Teste rápido (~10 min) — amostragem + 5 épocas",
-            "fases": ["fase1"],
+            "descricao": "Teste rápido — amostragem + 5 épocas",
             "use_sampling": True,
             "epochs": RAPID_EPOCHS,
         },

@@ -1,9 +1,9 @@
 """Teste completo — Fase 1 (CICIDS2017), dataset inteiro, 100 épocas.
 
 Alinhado ao notebook notebooks/fase1_cicids2017.ipynb (fonte de verdade).
-Arquitetura final: LAUDS sem BatchNorm + baselines justos (SVM Nystroem, vanilla AE).
+Arquitetura final: LAUDS sem BatchNorm + baselines justos.
 
-Cria: outputs/teste_completo/YYYY-MM-DD_HH-MM-SS/fase1/
+Cria: resultados/YYYY-MM-DD_HH-MM-SS/
 
 Opcional: RUN_MULTISEED=1 para o loop de 10 seeds (caro; padrão do artigo no notebook).
 """
@@ -30,7 +30,6 @@ def main() -> int:
             "descricao": (
                 "Teste completo Fase 1 — CICIDS2017, LAUDS-sem-BN + baselines justos"
             ),
-            "fases": ["fase1"],
             "use_sampling": False,
             "epochs": EPOCHS,
             "arquitetura_final": "LAUDS sem BatchNorm",
@@ -40,7 +39,6 @@ def main() -> int:
     os.environ["RUN_MODE"] = "completo"
     os.environ["USE_SAMPLING"] = "0"
     os.environ["EPOCHS"] = str(EPOCHS)
-    # Multi-seed é opcional no CLI (o notebook já gera results_multiseed.json)
     os.environ.setdefault("RUN_MULTISEED", "0")
 
     print(f"Pasta desta execução: {session.run_dir}")

@@ -3,7 +3,7 @@
 **Fonte de verdade:** `notebooks/fase1_cicids2017.ipynb`  
 **Arquitetura final proposta:** LAUDS **sem BatchNorm** (`models/lauds_no_bn.keras`)  
 **Threshold operacional:** percentil 95 (`config.py` → `PERCENTILE = 95`)  
-**Artefatos:** `outputs/fase1/`
+**Artefatos:** `resultados/<timestamp>/` (referência migrada: `resultados/2026-07-09_notebook/`)
 
 ---
 
@@ -72,7 +72,7 @@ Multi-seed: F1 oscila entre ~0,50 e ~0,84 (bimodal). Ver `bimodal_f1_ablation.pd
 | One-Class SVM justo (Nystroem 500 + SGD) | Baseline justo, treino completo |
 | Autoencoder vanilla (64-32-64) | Baseline DL genérico |
 
-Valores exatos: `outputs/fase1/table2_full_comparison.csv` e `table_multiseed_summary.csv`.
+Valores exatos: `resultados/<timestamp>/table2_full_comparison.csv` e `table_multiseed_summary.csv`.
 
 ---
 
@@ -115,8 +115,8 @@ Latências em `table_cost_final.csv` / `results_fase1.json`.
 | Artefato | Caminho |
 |---|---|
 | Notebook (SoT) | `notebooks/fase1_cicids2017.ipynb` |
-| JSON consolidado | `outputs/fase1/results_fase1.json` |
-| Multi-seed | `outputs/fase1/results_multiseed.json` |
+| JSON consolidado | `resultados/<timestamp>/results_fase1.json` |
+| Multi-seed | `resultados/<timestamp>/results_multiseed.json` |
 | Modelo final | `models/lauds_no_bn.keras` |
 | Hiperparâmetros | `config.py` |
 | Builders | `autoencoder_utils.py` |
