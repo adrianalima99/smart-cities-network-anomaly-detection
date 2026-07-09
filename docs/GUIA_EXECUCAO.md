@@ -1,6 +1,9 @@
 # Guia de Execução — Fase 1 (CICIDS2017)
 
-Comandos para configurar, validar e rodar a **execução final** do projeto.
+Comandos para configurar, validar e rodar o projeto.
+
+**Fonte de verdade:** `notebooks/fase1_cicids2017.ipynb`  
+**Arquitetura final:** LAUDS **sem** BatchNorm (`models/lauds_no_bn.keras`)
 
 ---
 
@@ -18,7 +21,7 @@ Comandos para configurar, validar e rodar a **execução final** do projeto.
 ## 2. Setup (uma vez)
 
 ```powershell
-cd c:\Users\adria\WORKSPACE\autoincoder_smartcities
+cd c:\Users\adria\WORKSPACE\smart-cities-network-anomaly-detection
 py -3.12 -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
@@ -43,8 +46,6 @@ Friday-WorkingHours.pcap_ISCX.csv    ← teste (BENIGN + ataques)
 
 Ver `data/README.md` para download e preparação.
 
-Confirme:
-
 ```powershell
 dir data\cicids2017\Monday*.csv
 dir data\cicids2017\Friday*.csv
@@ -54,9 +55,17 @@ dir data\cicids2017\Friday*.csv
 
 ## 4. Como rodar
 
-Cada execução cria uma **pasta com data e hora** — runs anteriores não são sobrescritos.
+### Notebook (recomendado — artigo / resultados oficiais)
 
-### Teste rápido (~1 min) — validar que funciona
+```powershell
+jupyter notebook notebooks\fase1_cicids2017.ipynb
+```
+
+Kernel → **Restart & Run All**.
+
+Saída fixa: `outputs\fase1\` + `models\`.
+
+### Teste rápido CLI (~1 min)
 
 ```powershell
 python scripts\run_teste_rapido.py
@@ -70,7 +79,7 @@ Saída: `outputs\teste_rapido\YYYY-MM-DD_HH-MM-SS\fase1\`
 | Épocas | 5 |
 | Métricas | Baixas (normal) — só valida o pipeline |
 
-### Teste completo (~5 min) — entrega / artigo
+### Teste completo CLI
 
 ```powershell
 python scripts\run_teste_completo.py
@@ -82,65 +91,66 @@ Saída: `outputs\teste_completo\YYYY-MM-DD_HH-MM-SS\fase1\`
 |---|---|
 | Dataset | Completo (529k / 703k) |
 | Épocas | 100 |
-| Métricas esperadas | F1 ≈ 0,81 \| AUC-ROC ≈ 0,86 |
+| Modelos | LAUDS+BN, LAUDS-sem-BN, vanilla + baselines |
+
+Multi-seed (opcional, caro):
+
+```powershell
+$env:RUN_MULTISEED="1"; python scripts\run_teste_completo.py
+```
 
 ---
 
 ## 5. Arquivos gerados
 
-Dentro de `outputs/teste_completo/.../fase1/`:
-
 | Arquivo | Uso |
 |---|---|
-| `run_info.json` | Metadados da execução |
-| `autoencoder_cicids.keras` | Modelo treinado |
-| `loss_curve.pdf` | Curva de treino |
-| `mse_histogram.pdf` | MSE normal vs ataque |
-| `roc_curve.pdf` | ROC vs baselines |
-| `confusion_matrix.pdf` | Matriz de confusão |
-| `results_fase1.json` | Todas as métricas numéricas |
+| `lauds_no_bn.keras` | Modelo **final** (sem BN) |
+| `autoencoder_cicids.keras` | Preliminar (com BN) |
+| `autoencoder_vanilla.keras` | Baseline DL |
+| `results_fase1.json` | Métricas + seções `fase2_*` |
+| `results_multiseed.json` | 10 seeds (notebook / `RUN_MULTISEED=1`) |
+| `*_final.pdf` | Figuras da arquitetura final |
+| `table2_full_comparison.csv` | Comparação completa de modelos |
+| `bimodal_f1_ablation.pdf` | Diagnóstico de bimodalidade |
 
 ---
 
-## 6. Notebook (opcional)
-
-```powershell
-jupyter notebook notebooks\fase1_cicids2017.ipynb
-```
-
-Kernel → Restart & Run All.
-
----
-
-## 7. Configurações (`config.py`)
+## 6. Configurações (`config.py`)
 
 | Parâmetro | Padrão | Descrição |
 |---|---|---|
-| `LATENT_DIM` | 16 | Dimensão do espaço latente |
+| `LATENT_DIM` | 16 | Dimensão latente do LAUDS |
+| `VANILLA_LATENT_DIM` | 32 | Latente do AE vanilla |
 | `EPOCHS` | 100 | Épocas máximas |
 | `PERCENTILE` | 95 | Percentil do threshold |
 | `BATCH_SIZE` | 256 | Tamanho do batch |
+| `SEEDS` | 10 valores | Multi-seed do artigo |
+| `MODEL_NO_BN` | `./models/lauds_no_bn.keras` | Arquitetura final |
 | `RAPID_EPOCHS` | 5 | Épocas do teste rápido |
 
 ---
 
-## 8. Solução de problemas
+## 7. Solução de problemas
 
 **`ModuleNotFoundError: tensorflow`**  
 → Ative o venv e rode `pip install -r requirements.txt`.
 
 **`Esperado 78 features, obtido X`**  
-→ CSVs incompletos. Rode `python scripts\prepare_data.py` (requer CSVs em `nao_precisa/dados/archive/`).
+→ CSVs incompletos. Rode `python scripts\prepare_data.py`.
 
 **Avisos oneDNN / GPU no Windows**  
 → Normais. O projeto roda em CPU.
 
 **Teste rápido com F1 baixo**  
-→ Esperado. Use o teste completo para métricas finais.
+→ Esperado. Use o notebook ou o teste completo para métricas finais.
+
+**F1 do LAUDS+BN varia muito entre seeds**  
+→ Esperado (bimodalidade). Use LAUDS **sem** BN como modelo final.
 
 ---
 
-## 9. Referência rápida
+## 8. Referência rápida
 
 ```powershell
 # Setup
@@ -148,9 +158,10 @@ py -3.12 -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 
-# Teste rápido
-python scripts\run_teste_rapido.py
+# Artigo / resultados oficiais
+jupyter notebook notebooks\fase1_cicids2017.ipynb
 
-# Execução final
+# CLI
+python scripts\run_teste_rapido.py
 python scripts\run_teste_completo.py
 ```

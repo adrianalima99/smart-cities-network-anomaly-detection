@@ -19,7 +19,17 @@ class RunSession:
 
     @property
     def model_fase1(self) -> Path:
+        """LAUDS preliminar (com BatchNorm)."""
         return self.fase1_dir / "autoencoder_cicids.keras"
+
+    @property
+    def model_no_bn(self) -> Path:
+        """LAUDS final (sem BatchNorm) — arquitetura proposta."""
+        return self.fase1_dir / "lauds_no_bn.keras"
+
+    @property
+    def model_vanilla(self) -> Path:
+        return self.fase1_dir / "autoencoder_vanilla.keras"
 
     @property
     def model_fase2(self) -> Path:
@@ -28,6 +38,10 @@ class RunSession:
     @property
     def results_fase1(self) -> Path:
         return self.fase1_dir / "results_fase1.json"
+
+    @property
+    def results_multiseed(self) -> Path:
+        return self.fase1_dir / "results_multiseed.json"
 
     @property
     def results_fase2(self) -> Path:
@@ -71,8 +85,11 @@ def activate_session(session: RunSession) -> None:
     os.environ["OUTPUT_FASE1"] = str(session.fase1_dir) + "/"
     os.environ["OUTPUT_FASE2"] = str(session.fase2_dir) + "/"
     os.environ["MODEL_CICIDS"] = str(session.model_fase1)
+    os.environ["MODEL_NO_BN"] = str(session.model_no_bn)
+    os.environ["MODEL_VANILLA"] = str(session.model_vanilla)
     os.environ["MODEL_TON_IOT"] = str(session.model_fase2)
     os.environ["RESULTS_FASE1"] = str(session.results_fase1)
+    os.environ["RESULTS_MULTISEED"] = str(session.results_multiseed)
     os.environ["RESULTS_FASE2"] = str(session.results_fase2)
 
 

@@ -1,6 +1,9 @@
 # Detecção de Anomalias em Redes com Autoencoder — Smart Cities
 
-Pipeline reproduzível de **detecção de intrusões não-supervisionada** em tráfego de rede, usando um **Autoencoder** treinado exclusivamente com fluxos normais e avaliado em ataques reais do dataset **CICIDS2017**.
+Pipeline reproduzível de **detecção de intrusões não-supervisionada** em tráfego de rede, usando um **Autoencoder (LAUDS)** treinado exclusivamente com fluxos normais e avaliado em ataques reais do dataset **CICIDS2017**.
+
+**Fonte de verdade experimental:** [`notebooks/fase1_cicids2017.ipynb`](notebooks/fase1_cicids2017.ipynb)  
+Os módulos Python e o CLI espelham o que foi consolidado nesse notebook.
 
 Desenvolvido como entrega da disciplina de Redes de Computadores e base experimental para artigo científico sobre segurança cibernética em infraestruturas de **Smart Cities**.
 
@@ -37,7 +40,7 @@ Tráfego de rede (78 features CICFlowMeter)
    Pré-processamento + StandardScaler (fit no treino)
         │
         ▼
-   Autoencoder (treino: Monday / BENIGN apenas)
+   LAUDS sem BatchNorm (treino: Monday / BENIGN apenas)
         │
         ▼
    MSE de reconstrução por fluxo
@@ -56,10 +59,11 @@ Tráfego de rede (78 features CICFlowMeter)
 | **Features** | 78 numéricas (CICFlowMeter) |
 | **Treino** | `Monday-WorkingHours.pcap_ISCX.csv` — apenas label `BENIGN` |
 | **Teste** | `Friday-WorkingHours.pcap_ISCX.csv` — BENIGN + Bot + PortScan + DDoS |
-| **Modelo** | Autoencoder simétrico 78→32→16→**16**→16→32→78 |
+| **Modelo final** | LAUDS **sem BatchNorm** — 78→32→16→**16**→16→32→78 |
+| **Modelo preliminar** | Mesma topologia **com** BatchNorm (instável entre seeds — ablação) |
 | **Saída** | Ativação **linear** (compatível com `StandardScaler`) |
-| **Baselines** | Isolation Forest, One-Class SVM |
-| **Framework** | Python 3.12 · TensorFlow/Keras · scikit-learn |
+| **Baselines** | Isolation Forest, OCSVM amostrado, OCSVM justo (Nystroem+SGD), AE vanilla |
+| **Framework** | Python 3.12 · TensorFlow/Keras · scikit-learn · scipy |
 
 ---
 
@@ -77,26 +81,25 @@ Tráfego de rede (78 features CICFlowMeter)
 ### Calibração do threshold
 
 - Últimos 20% do treino usados como validação (`VAL_SPLIT = 0.2`)
-- Threshold principal: **percentil 95** do MSE na validação
-- Análise adicional nos percentis 90, 95 e 99 (salva em JSON)
+- Threshold principal: **percentil 95** do MSE na validação (fixado *a priori*)
+- Análise adicional nos percentis 90, 95 e 99 (post-hoc; não escolhe o modelo)
 
-### Seleção de hiperparâmetros (ablation study)
+### Achado da ablação (BatchNorm)
 
-| `LATENT_DIM` | F1-Score | AUC-ROC | Observação |
-|---|---|---|---|
-| 8 | 0,41 | 0,82 | Compressão excessiva |
-| **16** | **0,81** | **0,86** | Adotado — melhor equilíbrio |
+A versão com BatchNorm apresentou **convergência bimodal** entre seeds (F1 alto ou colapso). Remover o BN estabilizou o treinamento e definiu a **arquitetura final proposta**. Resultados de artigo usam **10 seeds** + Wilcoxon.
 
 ---
 
 ## Arquitetura do modelo
 
+### Final proposta — LAUDS sem BatchNorm (`build_lauds_no_bn`)
+
 ```
 Input (78)
     │
-Dense(32, ReLU) + BatchNorm
+Dense(32, ReLU)
     │
-Dense(16, ReLU) + BatchNorm
+Dense(16, ReLU)
     │
 Dense(16, ReLU)          ← espaço latente (LATENT_DIM=16)
     │
@@ -110,29 +113,38 @@ Dense(78, linear)        ← reconstrução
 | Parâmetro | Valor |
 |---|---|
 | Loss | MSE |
-| Optimizer | Adam (`lr=0.001`) |
+| Optimizer | Adam |
 | Batch size | 256 |
 | Épocas máximas | 100 |
 | Early stopping | `patience=10`, `start_from_epoch=15` |
-| Parâmetros treináveis | **6.910** |
-| Tamanho em disco | ~0,13 MB |
+| Parâmetros | **6.718** |
+| Modelo salvo | `models/lauds_no_bn.keras` |
+
+### Preliminar (ablation) — com BatchNorm (`build_autoencoder`)
+
+Mesma topologia + BN no encoder · **6.910** params · `models/autoencoder_cicids.keras`
+
+### Baseline DL — vanilla (`build_vanilla_autoencoder`)
+
+`78 → 64 → 32 → 64 → 78` · **14.318** params · `models/autoencoder_vanilla.keras`
 
 ---
 
 ## Resultados
 
-Execução de referência com dataset completo (`run_teste_completo.py`, 100 épocas, CPU Windows):
+Referência do notebook (dataset completo, multi-seed, arquitetura final):
 
-| Métrica | Autoencoder | Isolation Forest | One-Class SVM |
-|---|---|---|---|
-| **F1-Score** | **0,812** | 0,130 | 0,389 |
-| **AUC-ROC** | **0,859** | 0,669 | 0,650 |
-| AUC-PR | 0,744 | — | — |
-| Precision (ataque) | 0,771 | — | — |
-| Recall (ataque) | 0,857 | — | — |
-| Latência (CPU) | ~35 ms/amostra | — | — |
+| Modelo | F1 (média ± dp) | AUC-ROC (média ± dp) |
+|---|---|---|
+| **LAUDS sem BatchNorm (final)** | **0,827 ± 0,021** | **0,878 ± 0,006** |
+| Autoencoder vanilla | ~0,835 ± 0,018 | — |
+| One-Class SVM (justo) | ~0,392 ± 0,001 | — |
+| Isolation Forest | ~0,161 ± 0,080 | — |
+| LAUDS com BN (preliminar) | instável / bimodal | — |
 
-> O teste rápido (`run_teste_rapido.py`) valida o pipeline em ~1 min, mas **não** produz métricas finais — poucas épocas e amostragem impedem calibração adequada do threshold.
+Números detalhados: [`docs/RESULTADOS_FASE1_ARTIGO.md`](docs/RESULTADOS_FASE1_ARTIGO.md) e `outputs/fase1/results_*.json`.
+
+> O teste rápido (`run_teste_rapido.py`) valida o pipeline, mas **não** produz métricas finais.
 
 ---
 
@@ -140,29 +152,27 @@ Execução de referência com dataset completo (`run_teste_completo.py`, 100 ép
 
 ```
 .
-├── README.md                      # Visão geral (este arquivo)
-├── requirements.txt               # Dependências Python
-├── config.py                      # Hiperparâmetros e seeds globais
-├── run_session.py                 # Gerenciamento de pastas datadas de saída
-├── autoencoder_utils.py           # Arquitetura Keras do autoencoder
-├── cicids_preprocessing.py        # Carregamento e normalização CICIDS2017
-├── evaluation.py                  # MSE, threshold e métricas
+├── README.md
+├── requirements.txt
+├── config.py                      # Hiperparâmetros, SEEDS, paths dos 3 modelos
+├── run_session.py                 # Pastas datadas (CLI)
+├── autoencoder_utils.py           # LAUDS+BN, LAUDS-sem-BN, vanilla
+├── cicids_preprocessing.py
+├── evaluation.py                  # MSE, threshold, IF, OCSVM justo/amostrado, latência
+├── training_utils.py              # Callbacks, treino e avaliação AE
 ├── scripts/
-│   ├── prepare_data.py            # Monta CSVs a partir do archive (opcional)
-│   ├── run_fase1.py               # Pipeline completo da Fase 1
-│   ├── run_teste_rapido.py        # Validação rápida (~1 min)
-│   └── run_teste_completo.py      # Execução final (~5 min CPU)
+│   ├── prepare_data.py
+│   ├── run_fase1.py               # Pipeline completo (= notebook)
+│   ├── run_teste_rapido.py
+│   └── run_teste_completo.py
 ├── notebooks/
-│   └── fase1_cicids2017.ipynb     # Notebook interativo (Restart & Run All)
+│   └── fase1_cicids2017.ipynb     # ★ Fonte de verdade
 ├── docs/
-│   ├── DOCUMENTACAO_COMPLETA.md   # Documentação técnica ponta a ponta
-│   └── GUIA_EXECUCAO.md           # Comandos e troubleshooting
-└── data/
-    ├── README.md                  # Instruções de download dos CSVs
-    └── cicids2017/                # CSVs locais (não versionados no Git)
+│   ├── DOCUMENTACAO_COMPLETA.md
+│   ├── GUIA_EXECUCAO.md
+│   └── RESULTADOS_FASE1_ARTIGO.md
+└── data/cicids2017/               # CSVs (não versionados)
 ```
-
-**Não versionados no Git** (ver `.gitignore`): `venv/`, `outputs/`, CSVs em `data/cicids2017/`.
 
 ---
 
@@ -180,76 +190,62 @@ Execução de referência com dataset completo (`run_teste_completo.py`, 100 ép
 ## Instalação
 
 ```powershell
-git clone https://github.com/SEU_USUARIO/NOME_DO_REPOSITORIO.git
-cd NOME_DO_REPOSITORIO
+git clone https://github.com/adrianalima99/smart-cities-network-anomaly-detection.git
+cd smart-cities-network-anomaly-detection
 
 py -3.12 -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
 
-Coloque os CSVs em `data/cicids2017/` (mínimo: **Monday** e **Friday**). Instruções completas em [`data/README.md`](data/README.md).
-
-```powershell
-dir data\cicids2017\Monday*.csv
-dir data\cicids2017\Friday*.csv
-```
+Coloque os CSVs em `data/cicids2017/` (mínimo: **Monday** e **Friday**). Ver [`data/README.md`](data/README.md).
 
 ---
 
 ## Como executar
 
-Cada execução cria uma pasta com data e hora — runs anteriores **não são sobrescritos**.
-
-### Teste rápido (~1 min) — validar que o pipeline funciona
-
-```powershell
-python scripts\run_teste_rapido.py
-```
-
-Saída: `outputs\teste_rapido\YYYY-MM-DD_HH-MM-SS\fase1\`
-
-| Parâmetro | Valor |
-|---|---|
-| Amostragem | 300k treino / 100k teste |
-| Épocas | 5 |
-
-### Teste completo (~5 min) — métricas finais para entrega / artigo
-
-```powershell
-python scripts\run_teste_completo.py
-```
-
-Saída: `outputs\teste_completo\YYYY-MM-DD_HH-MM-SS\fase1\`
-
-| Parâmetro | Valor |
-|---|---|
-| Dataset | Completo (~530k treino / ~703k teste) |
-| Épocas | 100 |
-
-### Notebook (opcional)
+### Notebook (recomendado para o artigo)
 
 ```powershell
 jupyter notebook notebooks\fase1_cicids2017.ipynb
 ```
 
-Use **Kernel → Restart & Run All**.
+**Kernel → Restart & Run All.** Gera modelos, figuras `*_final.pdf`, multi-seed e JSONs em `outputs/fase1/`.
+
+### CLI — teste rápido (~1 min)
+
+```powershell
+python scripts\run_teste_rapido.py
+```
+
+### CLI — teste completo
+
+```powershell
+python scripts\run_teste_completo.py
+```
+
+Saída datada em `outputs/teste_completo/YYYY-MM-DD_HH-MM-SS/fase1/`.
+
+Multi-seed no CLI (opcional, caro):
+
+```powershell
+$env:RUN_MULTISEED="1"; python scripts\run_teste_completo.py
+```
 
 ---
 
 ## Artefatos gerados
 
-Dentro de `outputs/teste_completo/.../fase1/`:
-
 | Arquivo | Descrição |
 |---|---|
-| `autoencoder_cicids.keras` | Modelo treinado (Keras) |
-| `results_fase1.json` | Métricas numéricas, threshold analysis, latência |
-| `loss_curve.pdf` | Curva de treino/validação |
-| `mse_histogram.pdf` | Distribuição MSE: normal vs ataque |
-| `roc_curve.pdf` | ROC comparativa (AE vs baselines) |
-| `confusion_matrix.pdf` | Matriz de confusão |
-| `run_info.json` | Metadados da execução (modo, timestamp, épocas) |
+| `lauds_no_bn.keras` | **Modelo final** (sem BN) |
+| `autoencoder_cicids.keras` | Preliminar (com BN) |
+| `autoencoder_vanilla.keras` | Baseline DL |
+| `results_fase1.json` | Métricas consolidadas + `fase2_*` |
+| `results_multiseed.json` | 10 seeds × 5 modelos |
+| `table2_full_comparison.csv` | Comparação completa |
+| `*_final.pdf` | Figuras da arquitetura final |
+| `bimodal_f1_ablation.pdf` | Diagnóstico de bimodalidade |
 
 ---
 
@@ -257,16 +253,12 @@ Dentro de `outputs/teste_completo/.../fase1/`:
 
 | Documento | Conteúdo |
 |---|---|
-| [`docs/DOCUMENTACAO_COMPLETA.md`](docs/DOCUMENTACAO_COMPLETA.md) | Histórico de desenvolvimento, correções críticas, textos para o artigo |
-| [`docs/GUIA_EXECUCAO.md`](docs/GUIA_EXECUCAO.md) | Comandos passo a passo e solução de problemas |
-| [`data/README.md`](data/README.md) | Download e preparação dos CSVs CICIDS2017 |
+| [`docs/DOCUMENTACAO_COMPLETA.md`](docs/DOCUMENTACAO_COMPLETA.md) | Histórico e textos para o artigo |
+| [`docs/GUIA_EXECUCAO.md`](docs/GUIA_EXECUCAO.md) | Comandos e troubleshooting |
+| [`docs/RESULTADOS_FASE1_ARTIGO.md`](docs/RESULTADOS_FASE1_ARTIGO.md) | Números de referência |
+| [`data/README.md`](data/README.md) | Download dos CSVs |
 
-**Ordem sugerida para revisores:**
-
-1. Este `README.md`
-2. `docs/DOCUMENTACAO_COMPLETA.md`
-3. `scripts/run_fase1.py` + `config.py`
-4. `notebooks/fase1_cicids2017.ipynb`
+**Ordem sugerida:** `README` → notebook → `config.py` / `autoencoder_utils.py` → `scripts/run_fase1.py`
 
 ---
 
@@ -275,16 +267,16 @@ Dentro de `outputs/teste_completo/.../fase1/`:
 | Tópico | Observação |
 |---|---|
 | **Domínio** | CICIDS2017 é tráfego corporativo/laboratorial, não IoT |
-| **GPU** | Execução em CPU no Windows nativo (TensorFlow ≥ 2.11) |
-| **Latência** | ~35 ms/amostra em CPU; meta teórica de < 5 ms assume hardware edge dedicado |
-| **Threshold** | Percentil 95 é heurística; sensível ao split de validação |
-| **Dados** | CSVs devem ser baixados localmente — não inclusos no repositório |
+| **GPU** | Execução em CPU no Windows nativo |
+| **Latência** | Dezenas de ms/amostra em CPU; meta < 5 ms assume hardware edge |
+| **Threshold** | Percentil 95 é heurística a priori |
+| **Reprodutibilidade TF** | Requer `enable_op_determinism()` + multi-seed |
 
 ---
 
 ## Próximos passos
 
-**Fase 2 (planejada):** repetir a mesma metodologia no dataset **ToN-IoT**, em domínio IoT, com treino independente (sem transfer learning entre fases).
+**Fase 2 (planejada):** repetir a mesma metodologia no dataset **ToN-IoT**, em domínio IoT, com treino independente (sem transfer learning).
 
 ---
 
@@ -295,7 +287,7 @@ Dentro de `outputs/teste_completo/.../fase1/`:
 - B. Schölkopf et al., *Estimating the support of a high-dimensional distribution*, Neural Computation, 2000
 - Dataset: [CICIDS2017 — Kaggle](https://www.kaggle.com/datasets/chethuhn/network-intrusion-dataset)
 
-Lista completa de referências científicas em [`docs/DOCUMENTACAO_COMPLETA.md`](docs/DOCUMENTACAO_COMPLETA.md#17-referências).
+Lista completa em [`docs/DOCUMENTACAO_COMPLETA.md`](docs/DOCUMENTACAO_COMPLETA.md#17-referências).
 
 ---
 

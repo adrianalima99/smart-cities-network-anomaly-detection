@@ -229,14 +229,18 @@ Outras correções:
 
 ## 6. Arquitetura do modelo
 
-### 6.1 Autoencoder (proposto)
+> **Fonte de verdade:** `notebooks/fase1_cicids2017.ipynb`  
+> **Arquitetura final proposta:** LAUDS **sem BatchNorm** (`build_lauds_no_bn`).  
+> A versão **com** BatchNorm (`build_autoencoder`) é preliminar e apresentou convergência bimodal entre seeds.
+
+### 6.1 LAUDS final (sem BatchNorm)
 
 ```
 Input (78)
     │
-Dense(32, relu) + BatchNorm
+Dense(32, relu)
     │
-Dense(16, relu) + BatchNorm
+Dense(16, relu)
     │
 Dense(16, relu)          ← espaço latente (LATENT_DIM=16)
     │
@@ -247,79 +251,77 @@ Dense(32, relu)
 Dense(78, linear)        ← saída (reconstrução)
 ```
 
-### 6.2 Treinamento
+**Total de parâmetros: 6.718** · Modelo: `models/lauds_no_bn.keras`
+
+### 6.2 LAUDS preliminar (com BatchNorm — ablação)
+
+Mesma topologia + `BatchNorm` após as densas do encoder. **6.910** params · `models/autoencoder_cicids.keras`.  
+Não usar como resultado principal do artigo (instabilidade entre seeds).
+
+### 6.3 Baseline DL — Autoencoder vanilla
+
+`78 → Dense(64) → Dense(32) → Dense(64) → Dense(78, linear)` · **14.318** params · `models/autoencoder_vanilla.keras`
+
+### 6.4 Treinamento (protocolo comum)
 
 | Parâmetro | Valor |
 |---|---|
 | Loss | MSE |
-| Optimizer | Adam (`lr=0.001`) |
+| Optimizer | Adam |
 | Batch size | 256 |
 | Épocas máximas | 100 |
 | Val split | 20% |
 | EarlyStopping | `patience=10`, `start_from_epoch=15`, `restore_best_weights=True` |
 | ReduceLROnPlateau | `factor=0.5`, `patience=5`, `min_lr=1e-6` |
-| Seed | 42 (reprodutibilidade) |
+| Seeds (artigo) | 10 valores em `config.SEEDS` |
 
-### 6.3 Contagem de parâmetros (input_dim=78, latent_dim=16)
-
-| Camada        | Saída       | Parâmetros |
-|---|---|---|
-| enc_dense_1   | (None, 32)  | 2.528 (78×32 + 32) |
-| enc_bn_1      | (None, 32)  | 128 (32×4) |
-| enc_dense_2   | (None, 16)  | 528 (32×16 + 16) |
-| enc_bn_2      | (None, 16)  | 64 (16×4) |
-| latent        | (None, 16)  | 272 (16×16 + 16) |
-| dec_dense_1   | (None, 16)  | 272 (16×16 + 16) |
-| dec_dense_2   | (None, 32)  | 544 (16×32 + 32) |
-| output        | (None, 78)  | 2.574 (32×78 + 78) |
-| **Total**     |             | **6.910** |
-
-### 6.4 Inferência
+### 6.5 Inferência
 
 1. `model.predict(X_test_scaled)`
 2. `MSE = mean((x - x_pred)²)` por amostra
-3. Se `MSE > threshold` → anomalia
+3. Se `MSE > threshold` (p95 do MSE de validação) → anomalia
 
 ---
 
 ## 7. Estrutura do código
 
 ```
-autoincoder_smartcities/
-├── README.md                 # Visão geral para revisores
-├── GUIA_EXECUCAO.md          # Comandos passo a passo
+smart-cities-network-anomaly-detection/
+├── README.md
 ├── docs/
-│   └── DOCUMENTACAO_COMPLETA.md  # Este documento
+│   ├── DOCUMENTACAO_COMPLETA.md
+│   ├── GUIA_EXECUCAO.md
+│   └── RESULTADOS_FASE1_ARTIGO.md
 ├── requirements.txt
-├── config.py                 # Hiperparâmetros globais + seed
-├── run_session.py            # Pastas datadas de saída
-├── autoencoder_utils.py      # build_autoencoder()
+├── config.py                 # Hiperparâmetros, SEEDS, paths dos 3 modelos
+├── run_session.py            # Pastas datadas de saída (CLI)
+├── autoencoder_utils.py      # build_autoencoder, build_lauds_no_bn, build_vanilla
 ├── cicids_preprocessing.py   # load_cicids(), clean_cicids()
-├── evaluation.py             # MSE, threshold, métricas
+├── evaluation.py             # MSE, threshold, IF, OCSVM justo/amostrado, latência
+├── training_utils.py         # callbacks, treino e avaliação AE
 ├── scripts/
-│   ├── prepare_data.py       # Monta CSVs do archive
-│   ├── run_fase1.py          # Pipeline completo Fase 1
-│   ├── run_teste_rapido.py   # Wrapper: amostragem + 5 épocas
-│   └── run_teste_completo.py # Wrapper: dataset completo + 100 épocas
+│   ├── prepare_data.py
+│   ├── run_fase1.py          # Pipeline completo (= notebook)
+│   ├── run_teste_rapido.py
+│   └── run_teste_completo.py
 ├── notebooks/
-│   └── fase1_cicids2017.ipynb
-├── data/
-│   ├── README.md
-│   └── cicids2017/           # CSVs locais (gitignored)
-├── outputs/                  # Resultados (gitignored)
-└── nao_precisa/              # Material fora do escopo Fase 1
+│   └── fase1_cicids2017.ipynb  # ★ Fonte de verdade experimental
+├── models/                   # .keras versionados (pesos treinados)
+└── data/cicids2017/          # CSVs (não versionados)
 ```
 
 ### 7.1 Módulos principais
 
 | Módulo | Responsabilidade |
 |---|---|
-| `config.py` | Constantes: épocas, latent dim, paths, seed |
+| `config.py` | Constantes: épocas, latent dim, SEEDS, paths dos 3 modelos |
 | `cicids_preprocessing.py` | Carregar, limpar, normalizar CICIDS; dataclass `CicidsData` |
-| `autoencoder_utils.py` | Arquitetura Keras do autoencoder |
-| `evaluation.py` | `reconstruction_mse`, `calibrate_threshold`, `evaluate_model` |
+| `autoencoder_utils.py` | `build_autoencoder`, `build_lauds_no_bn`, `build_vanilla_autoencoder` |
+| `evaluation.py` | MSE, threshold, IF, OCSVM amostrado/justo, latência |
+| `training_utils.py` | Callbacks, treino e avaliação AE (protocolo do notebook) |
 | `run_session.py` | `create_run_session()`, `activate_session()` — variáveis de ambiente |
-| `scripts/run_fase1.py` | Orquestra treino, baselines, figuras PDF, JSON de resultados |
+| `scripts/run_fase1.py` | Pipeline completo (= notebook): 3 AEs + baselines + figuras + JSON |
+| `notebooks/fase1_cicids2017.ipynb` | ★ Fonte de verdade experimental |
 
 ### 7.2 Fluxo entre scripts
 
@@ -333,8 +335,9 @@ run_teste_completo.py ─┤
 
 Variáveis de ambiente definidas por `run_session.py`:
 
-- `OUTPUT_FASE1`, `MODEL_CICIDS`, `RESULTS_FASE1`
-- `USE_SAMPLING`, `EPOCHS`, `RUN_MODE`
+- `OUTPUT_FASE1`, `MODEL_CICIDS`, `MODEL_NO_BN`, `MODEL_VANILLA`
+- `RESULTS_FASE1`, `RESULTS_MULTISEED`
+- `USE_SAMPLING`, `EPOCHS`, `RUN_MODE`, `RUN_MULTISEED` (opcional)
 
 ---
 
@@ -343,23 +346,22 @@ Variáveis de ambiente definidas por `run_session.py`:
 ### 8.1 `run_fase1.py` — etapas internas
 
 1. **Carregar dados** — `load_cicids()` com ou sem amostragem
-2. **Construir modelo** — `build_autoencoder(input_dim=78, latent_dim=16)`
-3. **Treinar** — `model.fit(X_train, X_train)` com callbacks
-4. **Salvar modelo** — `autoencoder_cicids.keras`
-5. **Calcular MSE** — validação (últimos 20% do treino) e teste
-6. **Calibrar threshold** — percentis 90, 95, 99
-7. **Classificar** — `y_pred = (mse_test > threshold_p95)`
-8. **Baselines** — Isolation Forest + One-Class SVM
-9. **Métricas** — F1, AUC, precision, recall, latência
-10. **Figuras PDF** — loss, histograma MSE, ROC, matriz de confusão
-11. **JSON** — `results_fase1.json` com todas as métricas
+2. **LAUDS+BN (preliminar)** — treino, threshold p95, métricas
+3. **Baselines** — Isolation Forest, OCSVM amostrado, OCSVM justo (Nystroem+SGD)
+4. **Vanilla AE** — baseline DL genérico
+5. **LAUDS-sem-BN (final)** — arquitetura proposta; figuras `*_final.pdf`
+6. **Custo + tabelas CSV** — latência, params, sensibilidade de threshold
+7. **Multi-seed (opcional)** — `RUN_MULTISEED=1` (10 seeds + Wilcoxon)
+8. **JSON consolidado** — `results_fase1.json` com seções `fase2_*`
 
 ### 8.2 Modos de execução
 
 | Modo | Script | Amostragem | Épocas | Tempo (CPU) | Uso |
 |---|---|---|---|---|---|
+| Notebook | `fase1_cicids2017.ipynb` | Não | 100 | longo | Artigo / SoT |
 | Rápido | `run_teste_rapido.py` | 300k / 100k | 5 | ~1 min | Validar que roda |
-| Completo | `run_teste_completo.py` | Não | 100 | ~5 min | Entrega / artigo |
+| Completo | `run_teste_completo.py` | Não | 100 | longo | CLI espelhando o notebook |
+| Completo + multi-seed | `RUN_MULTISEED=1` + completo | Não | 100×10 | muito longo | Estatística do artigo |
 
 ---
 
@@ -379,17 +381,23 @@ Testado latent 8 vs 16. **16** teve melhor AUC nos testes rápidos → adotado e
 ### 9.3 EarlyStopping com start_from_epoch
 
 **Problema:** Época 1 tinha `val_loss` artificialmente baixa (~0,15) por BatchNorm em modo inferência.  
-**Solução:** `start_from_epoch=15` — early stop só considera épocas ≥ 15.
+**Solução:** `start_from_epoch=15`. Mantido no protocolo mesmo após remoção do BN (comparabilidade).
 
-### 9.4 Imputação com mediana do treino
+### 9.4 Remoção do BatchNorm (arquitetura final)
+
+**Problema:** LAUDS com BN apresentou convergência **bimodal** entre seeds (F1 ~0,50 ou ~0,83).  
+**Solução:** mesma topologia **sem** BN (`build_lauds_no_bn`) → arquitetura final do artigo.  
+**Evidência:** `outputs/fase1/bimodal_f1_ablation.pdf` e `results_multiseed.json`.
+
+### 9.5 Imputação com mediana do treino
 
 Garantia de que valores ausentes no teste são preenchidos com estatística **apenas do treino** (sem data leakage).
 
-### 9.5 Nenhuma manipulação indevida de dados
+### 9.6 Nenhuma manipulação indevida de dados
 
 Todas as melhorias foram em **código e hiperparâmetros**. Os CSVs originais do CICIDS2017 não foram alterados artificialmente.
 
-### 9.6 Seleção da dimensão latente (ablation study)
+### 9.7 Seleção da dimensão latente (ablation study)
 
 Foram avaliadas duas dimensões para o espaço latente:
 
